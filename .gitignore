@@ -1,0 +1,5 @@
+# 本機驗證截圖與暫存檔（不納入公開儲存庫）
+screenshots/
+.DS_Store
+Thumbs.db
+*.log
