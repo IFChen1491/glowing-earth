@@ -2,172 +2,212 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>全球發光地球流量戰情大屏（模擬資料）</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
 
-  <!-- 全螢幕 3D 發光地球舞台 -->
-  <main id="globe-stage" aria-label="3D 發光地球互動舞台">
-    <div id="globe-canvas-host"></div>
-    <div id="globe-labels"></div>
-  </main>
-
-  <!-- 頂部大屏戰情標頭列 -->
-  <header class="top-header">
-    <div class="brand-block">
-      <div class="brand-mark" aria-hidden="true"><span></span></div>
-      <div class="brand-titles">
-        <div class="brand-title-row">
-          <h1>全球發光地球流量大屏</h1>
-          <span class="sim-badge" title="所有數據與流量風暴演練均為前端即時模擬資料">模擬資料</span>
+  <div class="dashboard-shell">
+    <!-- 頂部大屏戰情標頭列（桌面固定橫列，手機自動精簡為雙列不折行） -->
+    <header class="top-header">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true"><span></span></div>
+        <div class="brand-titles">
+          <div class="brand-title-row">
+            <h1>全球發光地球流量大屏</h1>
+            <span class="sim-badge" title="所有數據與流量風暴演練均為前端即時模擬資料">模擬資料</span>
+          </div>
+          <div class="brand-sub">3D WebGL 跨洲骨幹即時監控・點選地球城市檢視流量與流向</div>
         </div>
-        <div class="brand-sub">3D WebGL 跨洲骨幹即時監控・點選地球城市檢視流量與流向</div>
       </div>
+
+      <div class="header-kpis" aria-label="全球即時摘要">
+        <div class="kpi-item">
+          <span class="kpi-label">全球即時吞吐</span>
+          <span class="kpi-value" id="kpi-total-tbps">-- Tbps</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">活躍骨幹路徑</span>
+          <span class="kpi-value" id="kpi-active-routes">-- 條</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">當前焦點城市</span>
+          <span class="kpi-value" id="kpi-focus-city">台北（TPE）</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">監控模式</span>
+          <span class="kpi-value">
+            <span class="kpi-dot is-normal" id="kpi-status-dot"></span>
+            <span id="kpi-status-text">全球常態監控</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="mode-switch" role="group" aria-label="流量模式切換">
+          <button type="button" id="btn-mode-normal" class="mode-btn is-active" data-mode="normal" aria-pressed="true">常態監控</button>
+          <button type="button" id="btn-mode-storm" class="mode-btn" data-mode="storm" aria-pressed="false">⚡ 流量風暴</button>
+        </div>
+        <button type="button" id="btn-auto-rotate" class="tool-btn desktop-only-tool is-active" aria-pressed="true">自動旋轉：開</button>
+        <button type="button" id="btn-reset-view" class="tool-btn desktop-only-tool">重設視角</button>
+        <span class="header-clock desktop-only-tool" id="header-clock">--:--:--</span>
+      </div>
+    </header>
+
+    <!-- 流量風暴警示橫幅（跟隨選取城市；手機自然流式排列不遮擋地球） -->
+    <div id="storm-banner" class="storm-banner" role="status" aria-live="polite" hidden>
+      <span class="storm-pill">模擬資料</span>
+      <span class="storm-banner-text">⚡ 流量風暴啟用｜焦點：<strong id="storm-banner-city">台北（TPE）</strong>｜增幅 <strong id="storm-banner-spike">+200%</strong></span>
     </div>
 
-    <div class="header-kpis" aria-label="全球即時摘要">
-      <div class="kpi-item">
-        <span class="kpi-label">全球即時吞吐</span>
-        <span class="kpi-value" id="kpi-total-tbps">-- Tbps</span>
-      </div>
-      <div class="kpi-item">
-        <span class="kpi-label">活躍骨幹路徑</span>
-        <span class="kpi-value" id="kpi-active-routes">-- 條</span>
-      </div>
-      <div class="kpi-item">
-        <span class="kpi-label">當前焦點城市</span>
-        <span class="kpi-value" id="kpi-focus-city">台北（TPE）</span>
-      </div>
-      <div class="kpi-item">
-        <span class="kpi-label">監控模式</span>
-        <span class="kpi-value">
-          <span class="kpi-dot is-normal" id="kpi-status-dot"></span>
-          <span id="kpi-status-text">全球常態監控</span>
-        </span>
-      </div>
+    <!-- 3D 發光地球舞台（桌面全螢幕固定舞台；手機首屏無遮擋獨立觸控舞台） -->
+    <main id="globe-stage" aria-label="3D 發光地球互動舞台">
+      <div id="globe-canvas-host"></div>
+      <div id="globe-labels"></div>
+      <div class="mobile-gesture-hint" aria-hidden="true">單指拖曳旋轉・雙指捏合縮放・點選光點切城</div>
+    </main>
+
+    <!-- 手機／窄屏地球操作工具列（44px 觸控高度；桌面版隱藏） -->
+    <div class="mobile-globe-toolbar" role="group" aria-label="地球視角與縮放控制">
+      <button type="button" id="btn-mobile-rotate" class="mobile-tool-btn is-active" aria-pressed="true">自動旋轉：開</button>
+      <button type="button" id="btn-mobile-reset" class="mobile-tool-btn">重設視角</button>
+      <button type="button" id="btn-zoom-out" class="mobile-tool-btn mobile-zoom-btn" aria-label="縮小地球">縮小 －</button>
+      <button type="button" id="btn-zoom-in" class="mobile-tool-btn mobile-zoom-btn" aria-label="放大地球">放大 ＋</button>
     </div>
 
-    <div class="header-controls">
-      <div class="mode-switch" role="group" aria-label="流量模式切換">
-        <button type="button" id="btn-mode-normal" class="mode-btn is-active" data-mode="normal" aria-pressed="true">常態監控</button>
-        <button type="button" id="btn-mode-storm" class="mode-btn" data-mode="storm" aria-pressed="false">⚡ 流量風暴</button>
+    <!-- 左側面板（桌面固定左欄；手機自動轉為地球下方橫向可滑動 8 城快選列） -->
+    <aside class="hud-panel panel-left" aria-label="全球樞紐城市節點清單">
+      <div class="panel-head">
+        <h2>全球樞紐城市</h2>
+        <span class="panel-head-sub">8 處節點・模擬資料</span>
       </div>
-      <button type="button" id="btn-auto-rotate" class="tool-btn is-active" aria-pressed="true">自動旋轉：開</button>
-      <button type="button" id="btn-reset-view" class="tool-btn">重設視角</button>
-      <span class="header-clock" id="header-clock">--:--:--</span>
-    </div>
-  </header>
+      <div id="city-list" class="city-list"></div>
+      <div class="panel-tip">
+        操作說明：滑鼠左鍵拖曳旋轉地球、滾輪縮放視角；點擊地球光點、標籤或左側城市卡即可切換數據與風暴焦點。
+      </div>
+    </aside>
 
-  <!-- 流量風暴警示橫幅（跟隨選取城市） -->
-  <div id="storm-banner" class="storm-banner" role="status" aria-live="polite" hidden>
-    <span class="storm-pill">模擬資料</span>
-    <span>⚡ 流量風暴模式啟用｜焦點城市：<strong id="storm-banner-city">台北（TPE）</strong>｜尖峰增幅 <strong id="storm-banner-spike">+200%</strong></span>
+    <!-- 右側面板（桌面固定右欄；手機自然向下垂直展開數據、趨勢圖與完整流向） -->
+    <aside class="hud-panel panel-right" aria-label="選取城市即時流量詳情">
+      <div class="city-hero">
+        <div>
+          <h2 id="detail-city-name">台北 TPE</h2>
+          <div class="city-hero-sub" id="detail-city-sub">Taipei・亞太核心樞紐</div>
+          <div class="city-hero-coords" id="detail-coords">25.03°N / 121.57°E</div>
+        </div>
+        <span class="status-pill is-normal" id="detail-city-badge">常態運作中</span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label"><span>流入流量 (In)</span></div>
+          <div class="metric-val-row">
+            <span class="metric-val is-in" id="metric-in-gbps">--</span>
+            <span class="metric-unit">Gbps</span>
+          </div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label"><span>流出流量 (Out)</span></div>
+          <div class="metric-val-row">
+            <span class="metric-val is-out" id="metric-out-gbps">--</span>
+            <span class="metric-unit">Gbps</span>
+          </div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">
+            <span>即時總吞吐</span>
+            <span class="spike-tag" id="metric-spike-tag">--</span>
+          </div>
+          <div class="metric-val-row">
+            <span class="metric-val" id="metric-total-gbps">--</span>
+            <span class="metric-unit">Gbps</span>
+          </div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label"><span>延遲 / 負載</span></div>
+          <div class="metric-val-row">
+            <span class="metric-val metric-val-latency" id="metric-latency-ms">-- ms</span>
+          </div>
+          <div class="metric-sub-row">
+            <span>負載率 <strong id="metric-load-pct">--%</strong></span>
+            <span id="metric-packets-mpps">-- Mpps</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="section-head">
+          <span>即時流量趨勢</span>
+          <span class="chart-legend">
+            <span><i class="legend-dot in"></i>流入</span>
+            <span><i class="legend-dot out"></i>流出</span>
+          </span>
+        </div>
+        <div class="section-sub" id="chart-subtitle">台北（TPE）即時進出趨勢・模擬資料</div>
+        <div class="chart-wrap">
+          <canvas id="trend-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="routes-section">
+        <div class="section-head">
+          <span>城市間即時流向</span>
+          <span class="section-sub" id="routes-count">-- 條聯通路徑</span>
+        </div>
+        <div id="routes-list" class="routes-list"></div>
+      </div>
+    </aside>
+
+    <!-- 手機／窄屏全球即時摘要卡（確保手機端可完整檢視頂部全局指標；桌面版隱藏） -->
+    <section class="hud-panel mobile-global-panel" aria-label="全球即時總覽">
+      <div class="panel-head">
+        <h2>全球即時總覽</h2>
+        <span class="panel-head-sub" id="mobile-clock">--:--:--</span>
+      </div>
+      <div class="mobile-kpi-grid">
+        <div class="mobile-kpi-card">
+          <span class="kpi-label">全球即時吞吐</span>
+          <span class="kpi-value" id="mobile-kpi-tbps">-- Tbps</span>
+        </div>
+        <div class="mobile-kpi-card">
+          <span class="kpi-label">活躍骨幹路徑</span>
+          <span class="kpi-value" id="mobile-kpi-routes">-- 條</span>
+        </div>
+        <div class="mobile-kpi-card">
+          <span class="kpi-label">當前焦點城市</span>
+          <span class="kpi-value" id="mobile-kpi-focus">台北（TPE）</span>
+        </div>
+        <div class="mobile-kpi-card">
+          <span class="kpi-label">監控模式</span>
+          <span class="kpi-value">
+            <span class="kpi-dot is-normal" id="mobile-kpi-dot"></span>
+            <span id="mobile-kpi-status">全球常態監控</span>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部精簡圖例 -->
+    <footer class="bottom-legend" aria-label="圖例說明">
+      <span class="legend-item"><i class="legend-swatch in"></i>流入路徑</span>
+      <span class="legend-item"><i class="legend-swatch out"></i>流出路徑</span>
+      <span class="legend-item"><i class="legend-swatch storm"></i>流量風暴強化路徑</span>
+      <span class="legend-item">資料來源：前端即時模擬資料</span>
+    </footer>
   </div>
-
-  <!-- 左側面板：全球樞紐城市節點 -->
-  <aside class="hud-panel panel-left" aria-label="全球樞紐城市節點清單">
-    <div class="panel-head">
-      <h2>全球樞紐城市</h2>
-      <span class="panel-head-sub">8 處節點・模擬資料</span>
-    </div>
-    <div id="city-list" class="city-list"></div>
-    <div class="panel-tip">
-      操作說明：滑鼠左鍵拖曳旋轉地球、滾輪縮放視角；點擊地球光點、標籤或左側城市卡即可切換數據與風暴焦點。
-    </div>
-  </aside>
-
-  <!-- 右側面板：選取城市數據、趨勢圖與跨城市流向 -->
-  <aside class="hud-panel panel-right" aria-label="選取城市即時流量詳情">
-    <div class="city-hero">
-      <div>
-        <h2 id="detail-city-name">台北 TPE</h2>
-        <div class="city-hero-sub" id="detail-city-sub">Taipei・亞太核心樞紐</div>
-        <div class="city-hero-coords" id="detail-coords">25.03°N / 121.57°E</div>
-      </div>
-      <span class="status-pill is-normal" id="detail-city-badge">常態運作中</span>
-    </div>
-
-    <div class="metrics-grid">
-      <div class="metric-box">
-        <div class="metric-label"><span>流入流量 (In)</span></div>
-        <div class="metric-val-row">
-          <span class="metric-val is-in" id="metric-in-gbps">--</span>
-          <span class="metric-unit">Gbps</span>
-        </div>
-      </div>
-      <div class="metric-box">
-        <div class="metric-label"><span>流出流量 (Out)</span></div>
-        <div class="metric-val-row">
-          <span class="metric-val is-out" id="metric-out-gbps">--</span>
-          <span class="metric-unit">Gbps</span>
-        </div>
-      </div>
-      <div class="metric-box">
-        <div class="metric-label">
-          <span>即時總吞吐</span>
-          <span class="spike-tag" id="metric-spike-tag">--</span>
-        </div>
-        <div class="metric-val-row">
-          <span class="metric-val" id="metric-total-gbps">--</span>
-          <span class="metric-unit">Gbps</span>
-        </div>
-      </div>
-      <div class="metric-box">
-        <div class="metric-label"><span>延遲 / 負載</span></div>
-        <div class="metric-val-row">
-          <span class="metric-val" id="metric-latency-ms" style="font-size:17px">-- ms</span>
-        </div>
-        <div class="metric-sub-row">
-          <span>負載率 <strong id="metric-load-pct">--%</strong></span>
-          <span id="metric-packets-mpps">-- Mpps</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="section-block">
-      <div class="section-head">
-        <span>即時流量趨勢</span>
-        <span class="chart-legend">
-          <span><i class="legend-dot in"></i>流入</span>
-          <span><i class="legend-dot out"></i>流出</span>
-        </span>
-      </div>
-      <div class="section-sub" id="chart-subtitle">台北（TPE）即時進出趨勢・模擬資料</div>
-      <div class="chart-wrap">
-        <canvas id="trend-chart"></canvas>
-      </div>
-    </div>
-
-    <div class="routes-section">
-      <div class="section-head">
-        <span>城市間即時流向</span>
-        <span class="section-sub" id="routes-count">-- 條聯通路徑</span>
-      </div>
-      <div id="routes-list" class="routes-list"></div>
-    </div>
-  </aside>
-
-  <!-- 底部精簡圖例 -->
-  <footer class="bottom-legend" aria-label="圖例說明">
-    <span class="legend-item"><i class="legend-swatch in"></i>流入路徑</span>
-    <span class="legend-item"><i class="legend-swatch out"></i>流出路徑</span>
-    <span class="legend-item"><i class="legend-swatch storm"></i>流量風暴強化路徑</span>
-    <span class="legend-item">資料來源：前端即時模擬資料</span>
-  </footer>
 
   <!-- WebGL 不可用提示 -->
   <div id="webgl-fallback" class="webgl-fallback" hidden>
     <div class="webgl-fallback-card">
       <h3>無法初始化 WebGL 3D 畫面</h3>
-      <p>請確認瀏覽器已啟用硬體加速與 WebGL 支援（建議使用最新版 Microsoft Edge 或 Google Chrome）。</p>
+      <p>請確認瀏覽器已啟用硬體加速與 WebGL 支援（建議使用最新版 Safari、Microsoft Edge 或 Google Chrome）。</p>
       <p data-role="error" style="font-size:12px;color:#fda4af;margin-top:8px;"></p>
     </div>
   </div>
 
-  <!-- 離線本地載入 Three.js（經典 script，確保 file:// 直接雙擊開啟零 CORS 錯誤） -->
+  <!-- 離線本地載入 Three.js（經典 script，確保 file:// 與 GitHub Pages 子路徑零 CORS 錯誤） -->
   <script src="vendor/three.min.js"></script>
   <script src="js/world-map.js"></script>
   <script src="js/data.js"></script>

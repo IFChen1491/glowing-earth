@@ -52,12 +52,16 @@
 
       this.autoRotate = true;
       this.isDragging = false;
+      this.isPinching = false;
+      this.activePointers = new Map();
+      this.lastPinchDist = 0;
       this.pointerDownPos = { x: 0, y: 0 };
       this.lastPointerPos = { x: 0, y: 0 };
       this.pointerMoved = false;
       this.velocity = { x: 0, y: 0 };
-      this.cameraDistance = 328;
-      this.targetCameraDistance = 328;
+      this.baseCameraDistance = this._computeBaseDistance(this.width, this.height);
+      this.cameraDistance = this.baseCameraDistance;
+      this.targetCameraDistance = this.baseCameraDistance;
 
       this.focusTarget = null; // { rx, ry }
       this.clock = new THREE.Clock();
@@ -515,20 +519,52 @@
       }
     }
 
+    _computeBaseDistance(w, h) {
+      const aspect = Math.max(0.55, (w || 1) / Math.max(1, h || 1));
+      if (aspect >= 1) return 328;
+      return Math.min(470, Math.round(338 / aspect));
+    }
+
+    _getZoomBounds() {
+      const base = this.baseCameraDistance || 328;
+      return {
+        min: Math.max(215, Math.round(base * 0.68)),
+        max: Math.max(430, Math.round(base * 1.38))
+      };
+    }
+
     _bindEvents() {
       const dom = this.renderer.domElement;
 
+      const getPinchDistance = () => {
+        const pts = Array.from(this.activePointers.values());
+        if (pts.length < 2) return 0;
+        return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      };
+
       dom.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        this.isDragging = true;
-        this.pointerMoved = false;
-        this.focusTarget = null;
-        this.pointerDownPos = { x: e.clientX, y: e.clientY };
-        this.lastPointerPos = { x: e.clientX, y: e.clientY };
-        dom.classList.add('is-dragging');
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (dom.setPointerCapture) {
           try { dom.setPointerCapture(e.pointerId); } catch (_) {}
         }
+
+        this.focusTarget = null;
+        if (this.activePointers.size >= 2) {
+          this.isPinching = true;
+          this.isDragging = false;
+          this.pointerMoved = true;
+          this.lastPinchDist = getPinchDistance();
+          dom.classList.add('is-dragging');
+          return;
+        }
+
+        this.isDragging = true;
+        this.isPinching = false;
+        this.pointerMoved = false;
+        this.pointerDownPos = { x: e.clientX, y: e.clientY };
+        this.lastPointerPos = { x: e.clientX, y: e.clientY };
+        dom.classList.add('is-dragging');
       });
 
       dom.addEventListener('pointermove', (e) => {
@@ -536,65 +572,113 @@
         this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
-        if (this.isDragging) {
+        if (this.activePointers.has(e.pointerId)) {
+          this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        if (this.isPinching && this.activePointers.size >= 2) {
+          const dist = getPinchDistance();
+          if (this.lastPinchDist > 0 && dist > 0) {
+            const delta = dist - this.lastPinchDist;
+            const bounds = this._getZoomBounds();
+            this.targetCameraDistance = Math.max(
+              bounds.min,
+              Math.min(bounds.max, this.targetCameraDistance - delta * 0.9)
+            );
+          }
+          this.lastPinchDist = dist;
+          return;
+        }
+
+        if (this.isDragging && this.activePointers.size === 1) {
           const dx = e.clientX - this.lastPointerPos.x;
           const dy = e.clientY - this.lastPointerPos.y;
           const totalDist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
-          if (totalDist > 5) this.pointerMoved = true;
+          if (totalDist > (e.pointerType === 'touch' ? 8 : 5)) {
+            this.pointerMoved = true;
+          }
 
-          this.globeGroup.rotation.y += dx * 0.0055;
-          this.globeGroup.rotation.x = Math.max(-1.05, Math.min(1.05, this.globeGroup.rotation.x + dy * 0.0055));
+          const rotFactor = e.pointerType === 'touch' ? 0.0068 : 0.0055;
+          this.globeGroup.rotation.y += dx * rotFactor;
+          this.globeGroup.rotation.x = Math.max(-1.05, Math.min(1.05, this.globeGroup.rotation.x + dy * rotFactor));
           this.velocity.y = dx * 0.0014;
           this.velocity.x = dy * 0.0014;
           this.lastPointerPos = { x: e.clientX, y: e.clientY };
           return;
         }
 
-        // Hover 偵測
-        const hitCityId = this._pickCityFromNdc(this.pointerNdc);
-        if (hitCityId !== this.hoveredCityId) {
-          this.hoveredCityId = hitCityId;
-          dom.style.cursor = hitCityId ? 'pointer' : 'grab';
-          this.onHoverCity(hitCityId);
+        if (e.pointerType === 'mouse') {
+          const hitCityId = this._pickCityFromNdc(this.pointerNdc, false);
+          if (hitCityId !== this.hoveredCityId) {
+            this.hoveredCityId = hitCityId;
+            dom.style.cursor = hitCityId ? 'pointer' : 'grab';
+            this.onHoverCity(hitCityId);
+          }
         }
       });
 
-      const endDrag = (e) => {
-        if (!this.isDragging) return;
+      const endPointer = (e, isCancel) => {
+        const wasTracking = this.activePointers.has(e.pointerId);
+        this.activePointers.delete(e.pointerId);
+        if (!wasTracking && !this.isDragging && !this.isPinching) return;
+
+        if (this.isPinching) {
+          if (this.activePointers.size < 2) {
+            this.isPinching = false;
+            this.lastPinchDist = 0;
+            if (this.activePointers.size === 1) {
+              const remaining = Array.from(this.activePointers.values())[0];
+              this.lastPointerPos = { x: remaining.x, y: remaining.y };
+              this.isDragging = true;
+            } else {
+              this.isDragging = false;
+              dom.classList.remove('is-dragging');
+            }
+          }
+          return;
+        }
+
+        const shouldPick = this.isDragging && !this.pointerMoved && !isCancel;
         this.isDragging = false;
         dom.classList.remove('is-dragging');
-        if (!this.pointerMoved && e) {
+
+        if (shouldPick) {
           const rect = dom.getBoundingClientRect();
           const clickNdc = new THREE.Vector2(
             ((e.clientX - rect.left) / rect.width) * 2 - 1,
             -((e.clientY - rect.top) / rect.height) * 2 + 1
           );
-          const hitCityId = this._pickCityFromNdc(clickNdc);
+          const hitCityId = this._pickCityFromNdc(clickNdc, e.pointerType === 'touch');
           if (hitCityId) {
             this.onSelectCity(hitCityId, { fromGlobe: true });
           }
         }
       };
 
-      dom.addEventListener('pointerup', endDrag);
-      dom.addEventListener('pointercancel', () => {
-        this.isDragging = false;
-        dom.classList.remove('is-dragging');
-      });
+      dom.addEventListener('pointerup', (e) => endPointer(e, false));
+      dom.addEventListener('pointercancel', (e) => endPointer(e, true));
 
       dom.addEventListener(
         'wheel',
         (e) => {
           e.preventDefault();
-          this.targetCameraDistance = Math.max(225, Math.min(430, this.targetCameraDistance + e.deltaY * 0.16));
+          const bounds = this._getZoomBounds();
+          this.targetCameraDistance = Math.max(
+            bounds.min,
+            Math.min(bounds.max, this.targetCameraDistance + e.deltaY * 0.16)
+          );
         },
         { passive: false }
       );
 
       window.addEventListener('resize', () => this.resize());
+      if (typeof ResizeObserver !== 'undefined') {
+        this._resizeObserver = new ResizeObserver(() => this.resize());
+        this._resizeObserver.observe(this.container);
+      }
     }
 
-    _pickCityFromNdc(ndc) {
+    _pickCityFromNdc(ndc, isTouch) {
       this.globeGroup.updateMatrixWorld(true);
       this.raycaster.setFromCamera(ndc, this.camera);
       const intersects = this.raycaster.intersectObjects(this.hitTargets, false);
@@ -612,11 +696,11 @@
         }
       }
 
-      // 2. 輔以 2D 螢幕距離容錯（26px 內），讓旋轉後點選地球光點更順手
+      // 2. 輔以 2D 螢幕距離容錯（觸控 34px／滑鼠 26px），讓旋轉後點選地球光點更順手
       const clickX = (ndc.x * 0.5 + 0.5) * this.width;
       const clickY = (-ndc.y * 0.5 + 0.5) * this.height;
       let bestId = null;
-      let bestDist = 26;
+      let bestDist = isTouch ? 34 : 26;
       for (const city of this.simulator.getCities()) {
         const obj = this.cityObjects[city.id];
         const worldPos = obj.pos.clone().applyMatrix4(this.globeGroup.matrixWorld);
@@ -639,11 +723,27 @@
       const w = this.container.clientWidth;
       const h = this.container.clientHeight;
       if (!w || !h) return;
+      const prevBase = this.baseCameraDistance || 328;
       this.width = w;
       this.height = h;
+      this.baseCameraDistance = this._computeBaseDistance(w, h);
+      const bounds = this._getZoomBounds();
+      if (Math.abs(this.targetCameraDistance - prevBase) < 12) {
+        this.targetCameraDistance = this.baseCameraDistance;
+      } else {
+        this.targetCameraDistance = Math.max(bounds.min, Math.min(bounds.max, this.targetCameraDistance));
+      }
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
+    }
+
+    zoomBy(delta) {
+      const bounds = this._getZoomBounds();
+      this.targetCameraDistance = Math.max(
+        bounds.min,
+        Math.min(bounds.max, this.targetCameraDistance + delta)
+      );
     }
 
     setAutoRotate(enabled) {
@@ -651,7 +751,8 @@
     }
 
     resetView() {
-      this.targetCameraDistance = 328;
+      this.baseCameraDistance = this._computeBaseDistance(this.width, this.height);
+      this.targetCameraDistance = this.baseCameraDistance;
       this.velocity.x = 0;
       this.velocity.y = 0;
       this.focusCity(this.simulator.selectedCityId, false);
@@ -754,9 +855,10 @@
       }
     }
 
-    // 供互動與自動化測試查詢可見城市螢幕座標（相對於容器左上角）
+    // 供互動與自動化測試查詢可見城市螢幕座標（回傳視窗 CSS 像素座標）
     getVisibleCityScreenPositions() {
       this.globeGroup.updateMatrixWorld(true);
+      const rect = this.renderer.domElement.getBoundingClientRect();
       const out = {};
       for (const city of this.simulator.getCities()) {
         const obj = this.cityObjects[city.id];
@@ -770,8 +872,8 @@
           name: city.name,
           visible: facing > 0.12 && proj.z < 1,
           facing: Number(facing.toFixed(3)),
-          x: Math.round(((proj.x + 1) * 0.5) * this.width),
-          y: Math.round(((-proj.y + 1) * 0.5) * this.height)
+          x: Math.round(rect.left + ((proj.x + 1) * 0.5) * rect.width),
+          y: Math.round(rect.top + ((-proj.y + 1) * 0.5) * rect.height)
         };
       }
       return out;

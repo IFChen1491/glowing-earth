@@ -41,10 +41,21 @@
       kpiStatusDot: document.getElementById('kpi-status-dot'),
       clockText: document.getElementById('header-clock'),
 
+      mobileKpiTbps: document.getElementById('mobile-kpi-tbps'),
+      mobileKpiRoutes: document.getElementById('mobile-kpi-routes'),
+      mobileKpiFocus: document.getElementById('mobile-kpi-focus'),
+      mobileKpiDot: document.getElementById('mobile-kpi-dot'),
+      mobileKpiStatus: document.getElementById('mobile-kpi-status'),
+      mobileClock: document.getElementById('mobile-clock'),
+
       btnNormal: document.getElementById('btn-mode-normal'),
       btnStorm: document.getElementById('btn-mode-storm'),
       btnAutoRotate: document.getElementById('btn-auto-rotate'),
       btnResetView: document.getElementById('btn-reset-view'),
+      btnMobileRotate: document.getElementById('btn-mobile-rotate'),
+      btnMobileReset: document.getElementById('btn-mobile-reset'),
+      btnZoomIn: document.getElementById('btn-zoom-in'),
+      btnZoomOut: document.getElementById('btn-zoom-out'),
 
       stormBanner: document.getElementById('storm-banner'),
       stormBannerCity: document.getElementById('storm-banner-city'),
@@ -76,45 +87,67 @@
       return Math.abs(lat).toFixed(2) + '°' + ns + ' / ' + Math.abs(lon).toFixed(2) + '°' + ew;
     }
 
+    let cityCardsBuilt = false;
+    const cityCardEls = {};
+
     function renderCityList() {
       const cities = simulator.getCities();
       const selectedId = simulator.selectedCityId;
       const isStorm = simulator.mode === 'storm';
 
-      const frag = document.createDocumentFragment();
+      if (!cityCardsBuilt) {
+        const frag = document.createDocumentFragment();
+        for (const city of cities) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'city-card';
+          btn.dataset.cityId = city.id;
+          btn.innerHTML =
+            '<div class="city-card-top">' +
+              '<div class="city-card-title">' +
+                '<span class="city-dot"></span>' +
+                '<span class="city-zh">' + city.name + '</span>' +
+                '<span class="city-code">' + city.code + '</span>' +
+              '</div>' +
+              '<span class="city-total"><span data-role="total">--</span> <small>Gbps</small></span>' +
+            '</div>' +
+            '<div class="city-card-meta">' +
+              '<span>' + city.region + '</span>' +
+              '<span class="city-load" data-role="load">--</span>' +
+            '</div>' +
+            '<div class="city-load-track"><div class="city-load-fill" data-role="bar" style="width:20%"></div></div>';
+          btn.addEventListener('click', () => selectCity(city.id, { fromSidebar: true }));
+          frag.appendChild(btn);
+          cityCardEls[city.id] = {
+            btn,
+            total: btn.querySelector('[data-role="total"]'),
+            load: btn.querySelector('[data-role="load"]'),
+            bar: btn.querySelector('[data-role="bar"]')
+          };
+        }
+        els.cityList.innerHTML = '';
+        els.cityList.appendChild(frag);
+        cityCardsBuilt = true;
+      }
+
       for (const city of cities) {
         const st = simulator.getCityState(city.id);
         const isSelected = city.id === selectedId;
         const isStormFocus = isSelected && isStorm;
+        const refs = cityCardEls[city.id];
+        if (!refs) continue;
 
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'city-card' + (isSelected ? ' is-selected' : '') + (isStormFocus ? ' is-storm' : '');
-        btn.dataset.cityId = city.id;
-        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-
-        const barWidth = Math.min(100, Math.max(12, st.loadPct));
-        btn.innerHTML =
-          '<div class="city-card-top">' +
-            '<div class="city-card-title">' +
-              '<span class="city-dot"></span>' +
-              '<span class="city-zh">' + city.name + '</span>' +
-              '<span class="city-code">' + city.code + '</span>' +
-            '</div>' +
-            '<span class="city-total">' + st.totalGbps.toFixed(1) + ' <small>Gbps</small></span>' +
-          '</div>' +
-          '<div class="city-card-meta">' +
-            '<span>' + city.region + '</span>' +
-            '<span class="city-load">' + (isStormFocus ? '風暴尖峰 ' : '負載 ') + st.loadPct + '%</span>' +
-          '</div>' +
-          '<div class="city-load-track"><div class="city-load-fill" style="width:' + barWidth + '%"></div></div>';
-
-        btn.addEventListener('click', () => selectCity(city.id, { fromSidebar: true }));
-        frag.appendChild(btn);
+        refs.btn.classList.toggle('is-selected', isSelected);
+        refs.btn.classList.toggle('is-storm', isStormFocus);
+        refs.btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        refs.total.textContent = st.totalGbps.toFixed(1);
+        refs.load.textContent = (isStormFocus ? '風暴尖峰 ' : '負載 ') + st.loadPct + '%';
+        refs.bar.style.width = Math.min(100, Math.max(12, st.loadPct)) + '%';
       }
-      els.cityList.innerHTML = '';
-      els.cityList.appendChild(frag);
     }
+
+    let renderedRoutesCityId = null;
+    let routeRowEls = {};
 
     function renderSelectedCityDetail() {
       const city = simulator.getSelectedCity();
@@ -144,38 +177,57 @@
       els.chartSubtitle.textContent = city.name + '（' + city.code + '）即時進出趨勢・模擬資料';
       chart.render(city, st, simulator.mode);
 
-      // 城市間流向清單
+      // 城市間流向清單（僅於切換城市時重建 DOM，定時刷新只就地更新數值，避免手機點擊中斷）
       const routes = simulator.getRoutesForCity(city.id);
       els.routesCount.textContent = routes.length + ' 條聯通路徑';
       const maxRouteGbps = Math.max(1, ...routes.map((r) => r.currentGbps));
 
-      const frag = document.createDocumentFragment();
-      for (const route of routes) {
-        const pct = Math.min(100, Math.round((route.currentGbps / maxRouteGbps) * 100));
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = 'route-row ' + (route.direction === 'in' ? 'dir-in' : 'dir-out') + (isStorm ? ' is-storm' : '');
-        row.dataset.peerId = route.peerId;
-        row.title = '點擊切換檢視 ' + route.peerName;
+      if (renderedRoutesCityId !== city.id) {
+        const frag = document.createDocumentFragment();
+        routeRowEls = {};
+        for (const route of routes) {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'route-row ' + (route.direction === 'in' ? 'dir-in' : 'dir-out');
+          row.dataset.peerId = route.peerId;
+          row.title = '點擊切換檢視 ' + route.peerName;
 
-        const arrow = route.direction === 'out' ? city.name + ' → ' + route.peerName : route.peerName + ' → ' + city.name;
-        row.innerHTML =
-          '<div class="route-row-top">' +
-            '<span class="route-dir-badge">' + route.directionLabel + '</span>' +
-            '<span class="route-pair">' + arrow + '</span>' +
-            '<span class="route-gbps">' + route.currentGbps.toFixed(1) + ' Gbps</span>' +
-          '</div>' +
-          '<div class="route-row-sub">' +
-            '<span class="route-cable">' + route.cable + '</span>' +
-            '<span class="route-state">' + (isStorm ? '風暴強化路徑' : '常態傳輸') + '</span>' +
-          '</div>' +
-          '<div class="route-bar-track"><div class="route-bar-fill" style="width:' + pct + '%"></div></div>';
+          const arrow = route.direction === 'out' ? city.name + ' → ' + route.peerName : route.peerName + ' → ' + city.name;
+          row.innerHTML =
+            '<div class="route-row-top">' +
+              '<span class="route-dir-badge">' + route.directionLabel + '</span>' +
+              '<span class="route-pair">' + arrow + '</span>' +
+              '<span class="route-gbps" data-role="gbps">-- Gbps</span>' +
+            '</div>' +
+            '<div class="route-row-sub">' +
+              '<span class="route-cable">' + route.cable + '</span>' +
+              '<span class="route-state" data-role="state">常態傳輸</span>' +
+            '</div>' +
+            '<div class="route-bar-track"><div class="route-bar-fill" data-role="bar" style="width:20%"></div></div>';
 
-        row.addEventListener('click', () => selectCity(route.peerId, { fromRoute: true }));
-        frag.appendChild(row);
+          row.addEventListener('click', () => selectCity(route.peerId, { fromRoute: true }));
+          frag.appendChild(row);
+          routeRowEls[route.id] = {
+            row,
+            gbps: row.querySelector('[data-role="gbps"]'),
+            state: row.querySelector('[data-role="state"]'),
+            bar: row.querySelector('[data-role="bar"]')
+          };
+        }
+        els.routesList.innerHTML = '';
+        els.routesList.appendChild(frag);
+        renderedRoutesCityId = city.id;
       }
-      els.routesList.innerHTML = '';
-      els.routesList.appendChild(frag);
+
+      for (const route of routes) {
+        const refs = routeRowEls[route.id];
+        if (!refs) continue;
+        const pct = Math.min(100, Math.round((route.currentGbps / maxRouteGbps) * 100));
+        refs.row.classList.toggle('is-storm', isStorm);
+        refs.gbps.textContent = route.currentGbps.toFixed(1) + ' Gbps';
+        refs.state.textContent = isStorm ? '風暴強化路徑' : '常態傳輸';
+        refs.bar.style.width = pct + '%';
+      }
     }
 
     function renderHeaderAndMode() {
@@ -190,6 +242,12 @@
       els.kpiFocusCity.textContent = city.name + '（' + city.code + '）';
       els.kpiStatusText.textContent = isStorm ? '流量風暴警戒' : '全球常態監控';
       els.kpiStatusDot.className = 'kpi-dot ' + (isStorm ? 'is-storm' : 'is-normal');
+
+      if (els.mobileKpiTbps) els.mobileKpiTbps.textContent = summary.totalTbps + ' Tbps';
+      if (els.mobileKpiRoutes) els.mobileKpiRoutes.textContent = summary.activeRoutes + ' 條';
+      if (els.mobileKpiFocus) els.mobileKpiFocus.textContent = city.name + '（' + city.code + '）';
+      if (els.mobileKpiStatus) els.mobileKpiStatus.textContent = isStorm ? '流量風暴警戒' : '全球常態監控';
+      if (els.mobileKpiDot) els.mobileKpiDot.className = 'kpi-dot ' + (isStorm ? 'is-storm' : 'is-normal');
 
       els.btnNormal.classList.toggle('is-active', !isStorm);
       els.btnNormal.setAttribute('aria-pressed', String(!isStorm));
@@ -238,26 +296,48 @@
         ':' +
         String(now.getSeconds()).padStart(2, '0');
       els.clockText.textContent = str;
+      if (els.mobileClock) els.mobileClock.textContent = str;
+    }
+
+    function syncAutoRotateButtons(enabled) {
+      const label = enabled ? '自動旋轉：開' : '自動旋轉：關';
+      for (const btn of [els.btnAutoRotate, els.btnMobileRotate]) {
+        if (!btn) continue;
+        btn.classList.toggle('is-active', Boolean(enabled));
+        btn.setAttribute('aria-pressed', String(Boolean(enabled)));
+        btn.textContent = label;
+      }
     }
 
     // 綁定控制項事件
     els.btnNormal.addEventListener('click', () => setMode('normal'));
     els.btnStorm.addEventListener('click', () => setMode('storm'));
 
-    els.btnAutoRotate.addEventListener('click', () => {
+    const toggleRotate = () => {
       if (!globe) return;
       const next = !globe.autoRotate;
       globe.setAutoRotate(next);
-      els.btnAutoRotate.classList.toggle('is-active', next);
-      els.btnAutoRotate.setAttribute('aria-pressed', String(next));
-      els.btnAutoRotate.textContent = next ? '自動旋轉：開' : '自動旋轉：關';
-    });
+      syncAutoRotateButtons(next);
+    };
+    els.btnAutoRotate.addEventListener('click', toggleRotate);
+    if (els.btnMobileRotate) els.btnMobileRotate.addEventListener('click', toggleRotate);
 
-    els.btnResetView.addEventListener('click', () => {
+    const doResetView = () => {
       if (globe) globe.resetView();
-    });
+    };
+    els.btnResetView.addEventListener('click', doResetView);
+    if (els.btnMobileReset) els.btnMobileReset.addEventListener('click', doResetView);
+
+    if (els.btnZoomIn) els.btnZoomIn.addEventListener('click', () => globe && globe.zoomBy(-38));
+    if (els.btnZoomOut) els.btnZoomOut.addEventListener('click', () => globe && globe.zoomBy(38));
 
     window.addEventListener('resize', () => chart.resize());
+    if (typeof ResizeObserver !== 'undefined') {
+      const chartWrap = document.querySelector('.chart-wrap');
+      if (chartWrap) {
+        new ResizeObserver(() => chart.resize()).observe(chartWrap);
+      }
+    }
 
     // 初始繪製與即時模擬循環（每 1.5 秒更新一次模擬資料）
     updateClock();
@@ -291,9 +371,9 @@
       setAutoRotate: (on) => {
         if (!globe) return;
         globe.setAutoRotate(on);
-        els.btnAutoRotate.classList.toggle('is-active', Boolean(on));
-        els.btnAutoRotate.textContent = on ? '自動旋轉：開' : '自動旋轉：關';
-      }
+        syncAutoRotateButtons(on);
+      },
+      getCameraDistance: () => (globe ? Number(globe.targetCameraDistance.toFixed(1)) : null)
     };
   }
 

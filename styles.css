@@ -34,6 +34,7 @@ body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
   user-select: none;
 }
 
@@ -41,6 +42,11 @@ body.mode-storm {
   background: radial-gradient(circle at 50% 48%, #240c1a 0%, #0d0917 56%, #04050c 100%);
   --panel-border: rgba(255, 77, 109, 0.36);
   --panel-glow: rgba(255, 59, 92, 0.18);
+}
+
+.dashboard-shell {
+  width: 100%;
+  height: 100%;
 }
 
 /* 細緻戰情網格背景紋理 */
@@ -61,7 +67,7 @@ body.mode-storm .bg-grid {
     linear-gradient(90deg, rgba(255, 59, 92, 0.05) 1px, transparent 1px);
 }
 
-/* 全畫面 3D 地球畫布舞台 */
+/* 全畫面 3D 地球畫布舞台（桌面大屏預設） */
 #globe-stage {
   position: fixed;
   inset: 0;
@@ -72,12 +78,14 @@ body.mode-storm .bg-grid {
   position: absolute;
   inset: 0;
   cursor: grab;
+  touch-action: none;
 }
 
 #globe-canvas-host canvas {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 #globe-canvas-host.is-dragging {
@@ -89,6 +97,13 @@ body.mode-storm .bg-grid {
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+}
+
+/* 桌面預設隱藏手機專屬區塊（確保高於 .hud-panel 層級覆寫） */
+.mobile-gesture-hint,
+.mobile-globe-toolbar,
+.hud-panel.mobile-global-panel {
+  display: none;
 }
 
 .globe-city-tag {
@@ -171,6 +186,7 @@ body.mode-storm .bg-grid {
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-lg);
   backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
@@ -216,12 +232,14 @@ body.mode-storm .brand-mark span {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .brand-title-row {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: nowrap;
 }
 
 .brand-titles h1 {
@@ -229,6 +247,7 @@ body.mode-storm .brand-mark span {
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #f8fafc;
+  white-space: nowrap;
 }
 
 .sim-badge {
@@ -243,12 +262,17 @@ body.mode-storm .brand-mark span {
   color: #fde68a;
   background: rgba(245, 158, 11, 0.18);
   border: 1px solid rgba(251, 191, 36, 0.58);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .brand-sub {
   font-size: 11px;
   color: var(--text-secondary);
   letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 中央全局 KPI */
@@ -274,6 +298,7 @@ body.mode-storm .brand-mark span {
 .kpi-label {
   font-size: 11px;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .kpi-value {
@@ -284,12 +309,14 @@ body.mode-storm .brand-mark span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .kpi-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .kpi-dot.is-normal {
@@ -313,6 +340,7 @@ body.mode-storm .brand-mark span {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .mode-switch {
@@ -333,6 +361,7 @@ body.mode-storm .brand-mark span {
   padding: 6px 14px;
   border-radius: 7px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.2s ease;
 }
 
@@ -362,6 +391,7 @@ body.mode-storm .brand-mark span {
   padding: 7px 11px;
   border-radius: 8px;
   cursor: pointer;
+  white-space: nowrap;
   transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
 }
 
@@ -381,6 +411,7 @@ body.mode-storm .brand-mark span {
   font-size: 12px;
   color: var(--text-secondary);
   padding-left: 6px;
+  white-space: nowrap;
 }
 
 /* 流量風暴中央橫幅（跟隨當前選取城市） */
@@ -402,7 +433,9 @@ body.mode-storm .brand-mark span {
   font-weight: 700;
   box-shadow: 0 0 24px rgba(255, 59, 92, 0.55);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   pointer-events: none;
+  max-width: calc(100vw - 36px);
 }
 
 .storm-banner[hidden] {
@@ -416,6 +449,8 @@ body.mode-storm .brand-mark span {
   border: 1px solid rgba(255, 190, 11, 0.72);
   color: #fde68a;
   font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* 左右浮動 HUD 面板 */
@@ -432,6 +467,7 @@ body.mode-storm .brand-mark span {
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-lg);
   backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 24px var(--panel-glow);
 }
 
@@ -526,6 +562,7 @@ body.mode-storm .brand-mark span {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 8px var(--accent);
+  flex-shrink: 0;
 }
 
 .city-card.is-selected.is-storm .city-dot {
@@ -536,6 +573,7 @@ body.mode-storm .brand-mark span {
 .city-zh {
   font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .city-code {
@@ -549,6 +587,7 @@ body.mode-storm .brand-mark span {
   font-size: 13px;
   font-weight: 700;
   color: #bae6fd;
+  white-space: nowrap;
 }
 
 .city-card.is-selected.is-storm .city-total {
@@ -565,6 +604,7 @@ body.mode-storm .brand-mark span {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 11px;
   color: var(--text-secondary);
 }
@@ -632,6 +672,7 @@ body.mode-storm .brand-mark span {
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .status-pill.is-normal {
@@ -649,7 +690,7 @@ body.mode-storm .brand-mark span {
 
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -658,6 +699,7 @@ body.mode-storm .brand-mark span {
   border-radius: var(--radius-md);
   background: rgba(10, 22, 42, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.15);
+  min-width: 0;
 }
 
 .metric-label {
@@ -682,6 +724,10 @@ body.mode-storm .brand-mark span {
   font-size: 20px;
   font-weight: 700;
   color: #f8fafc;
+}
+
+.metric-val-latency {
+  font-size: 17px;
 }
 
 .metric-val.is-in {
@@ -710,6 +756,7 @@ body.mode-storm .metric-val.is-out {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   font-size: 11px;
   color: var(--text-secondary);
 }
@@ -740,6 +787,7 @@ body.mode-storm .metric-val.is-out {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 12px;
   font-weight: 700;
   color: #e2e8f0;
@@ -757,6 +805,7 @@ body.mode-storm .metric-val.is-out {
   gap: 10px;
   font-size: 11px;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .legend-dot {
@@ -839,6 +888,7 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
+  flex-shrink: 0;
 }
 
 .route-row.dir-in .route-dir-badge {
@@ -860,6 +910,7 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
   font-size: 12px;
   font-weight: 700;
   flex: 1;
+  min-width: 0;
 }
 
 .route-gbps {
@@ -867,6 +918,7 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
   font-size: 12px;
   font-weight: 700;
   color: #bae6fd;
+  white-space: nowrap;
 }
 
 .route-row.is-storm .route-gbps {
@@ -878,6 +930,7 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 10px;
   color: var(--text-secondary);
 }
@@ -914,6 +967,7 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
   background: rgba(6, 15, 30, 0.78);
   border: 1px solid var(--panel-border);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   font-size: 11px;
   color: #cbd5e1;
 }
@@ -922,6 +976,7 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .legend-swatch {
@@ -941,6 +996,7 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
   z-index: 100;
   display: grid;
   place-items: center;
+  padding: 16px;
   background: rgba(2, 6, 15, 0.92);
 }
 
@@ -962,6 +1018,7 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
 .city-list::-webkit-scrollbar,
 .routes-list::-webkit-scrollbar {
   width: 5px;
+  height: 5px;
 }
 .city-list::-webkit-scrollbar-thumb,
 .routes-list::-webkit-scrollbar-thumb {
@@ -973,11 +1030,445 @@ body.mode-storm .legend-dot.out { background: #fb923c; }
   background: transparent;
 }
 
-/* 中等桌面螢幕微調（例如 1280~1440px） */
-@media (max-width: 1480px) {
+/* 行動端隱藏區塊在 .hud-panel 之後再明確鎖定桌面隱藏 */
+@media (min-width: 961px) {
+  .hud-panel.mobile-global-panel,
+  .mobile-globe-toolbar,
+  .mobile-gesture-hint {
+    display: none;
+  }
+}
+@media (max-width: 1480px) and (min-width: 961px) {
   .panel-left { width: 256px; }
   .panel-right { width: 344px; }
   .header-kpis { gap: 12px; }
   .kpi-item { padding-left: 12px; }
   .brand-titles h1 { font-size: 16px; }
+}
+
+/* ==========================================================================
+   手機與窄屏專屬響應式版面（<= 960px，涵蓋 320 / 390 / 430 直向與手機橫向）
+   可自然上下捲動、無面板覆蓋、無整頁橫向溢出、常用按鈕 >= 44 CSS px
+   ========================================================================== */
+@media (max-width: 960px) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dashboard-shell {
+    position: relative;
+    z-index: 2;
+    height: auto;
+    min-height: 100dvh;
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding:
+      calc(10px + env(safe-area-inset-top, 0px))
+      calc(12px + env(safe-area-inset-right, 0px))
+      calc(22px + env(safe-area-inset-bottom, 0px))
+      calc(12px + env(safe-area-inset-left, 0px));
+  }
+
+  /* 1. 精簡頂部標頭（不逐字直排，模式切換 44px 好點） */
+  .top-header {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    height: auto;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    order: 1;
+  }
+
+  .brand-block {
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  .brand-title-row {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .brand-titles {
+    flex: 1;
+  }
+
+  .brand-titles h1 {
+    font-size: 16px;
+    letter-spacing: 0.02em;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  /* 桌面標頭 KPI 與桌機按鈕移至手機專屬區塊，確保首屏乾淨 */
+  .header-kpis,
+  .desktop-only-tool {
+    display: none;
+  }
+
+  .header-controls {
+    width: 100%;
+  }
+
+  .mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+    padding: 4px;
+    border-radius: 12px;
+  }
+
+  .mode-btn {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 14px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 2. 風暴警示橫幅（自然流式、絕不壓住地球） */
+  .storm-banner {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    max-width: 100%;
+    width: 100%;
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    order: 2;
+  }
+
+  .storm-banner-text {
+    flex: 1;
+    min-width: 180px;
+  }
+
+  /* 3. 無遮擋獨立 3D 地球觸控舞台（首屏核心視覺） */
+  #globe-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(300px, 48dvh, 430px);
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--panel-border);
+    background: radial-gradient(circle at 50% 48%, rgba(12, 34, 64, 0.55) 0%, rgba(4, 10, 22, 0.85) 100%);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 24px var(--panel-glow);
+    order: 3;
+  }
+
+  body.mode-storm #globe-stage {
+    background: radial-gradient(circle at 50% 48%, rgba(56, 12, 30, 0.55) 0%, rgba(8, 6, 18, 0.88) 100%);
+  }
+
+  .mobile-gesture-hint {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    z-index: 22;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(4, 12, 24, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    color: #cbd5e1;
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .globe-city-tag {
+    padding: 4px 8px;
+    font-size: 11px;
+    gap: 5px;
+  }
+
+  .globe-city-tag .tag-metric {
+    display: none;
+  }
+
+  /* 4. 手機地球視角與縮放工具列（所有按鈕 >= 44px 有效觸控高度） */
+  .mobile-globe-toolbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    order: 4;
+  }
+
+  .mobile-tool-btn {
+    min-height: 44px;
+    padding: 8px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(10, 22, 42, 0.82);
+    color: #e2e8f0;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .mobile-tool-btn.is-active {
+    border-color: rgba(34, 211, 238, 0.72);
+    color: #a5f3fc;
+    background: rgba(14, 116, 144, 0.28);
+  }
+
+  /* 5. HUD 面板解除固定定位，改為自然流式區塊 */
+  .hud-panel {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  /* 城市節點：橫向可滑動觸控膠囊列（容器內滑動，絕不造成整頁橫向溢出） */
+  .panel-left {
+    order: 5;
+  }
+
+  .panel-left .panel-tip {
+    display: none;
+  }
+
+  .city-list {
+    flex: none;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    gap: 8px;
+    padding: 2px 0 6px;
+  }
+
+  .city-card {
+    flex: 0 0 auto;
+    min-width: 156px;
+    width: auto;
+    min-height: 62px;
+    padding: 9px 11px;
+    overflow: hidden;
+    scroll-snap-align: start;
+  }
+
+  .city-card-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .city-card-meta span:first-child {
+    display: none;
+  }
+
+  .city-card-meta {
+    margin-top: 3px;
+    justify-content: space-between;
+  }
+
+  /* 6. 選取城市詳情、趨勢圖與完整流向路徑（全部自然展開） */
+  .panel-right {
+    order: 6;
+  }
+
+  .city-hero h2 {
+    font-size: 19px;
+  }
+
+  .metric-box {
+    padding: 10px;
+  }
+
+  .metric-val {
+    font-size: 19px;
+  }
+
+  .chart-wrap {
+    height: 170px;
+  }
+
+  .routes-section {
+    flex: none;
+  }
+
+  .routes-list {
+    flex: none;
+    overflow: visible;
+    padding-right: 0;
+    gap: 8px;
+  }
+
+  .route-row {
+    min-height: 56px;
+    padding: 10px 12px;
+  }
+
+  .route-pair,
+  .route-gbps {
+    font-size: 13px;
+  }
+
+  .route-row-sub {
+    font-size: 11px;
+  }
+
+  /* 7. 手機全球即時總覽卡 */
+  .mobile-global-panel {
+    display: flex;
+    order: 7;
+  }
+
+  .mobile-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mobile-kpi-card {
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: rgba(10, 22, 42, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .mobile-kpi-card .kpi-value {
+    font-size: 14px;
+    white-space: normal;
+  }
+
+  /* 8. 底部圖例自然置底 */
+  .bottom-legend {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    width: 100%;
+    border-radius: 12px;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 14px;
+    order: 8;
+  }
+}
+
+/* 極窄手機（320px~375px，例如 iPhone SE）精細微調 */
+@media (max-width: 375px) {
+  .dashboard-shell {
+    padding-left: calc(8px + env(safe-area-inset-left, 0px));
+    padding-right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+
+  .brand-titles h1 {
+    font-size: 15px;
+  }
+
+  .mode-btn {
+    font-size: 13px;
+    padding: 10px 8px;
+  }
+
+  .mobile-globe-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-box {
+    padding: 8px;
+  }
+
+  .metric-label {
+    font-size: 10px;
+    gap: 4px;
+  }
+
+  .metric-val {
+    font-size: 16px;
+  }
+
+  .metric-val-latency {
+    font-size: 15px;
+  }
+
+  .metric-sub-row {
+    font-size: 10px;
+  }
+
+  .city-card {
+    min-width: 146px;
+  }
+
+  .city-hero h2 {
+    font-size: 17px;
+  }
+}
+
+/* 手機橫向螢幕優化（例如 667x375、844x390） */
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 520px) {
+  .top-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+  }
+
+  .header-controls {
+    width: auto;
+    min-width: 240px;
+  }
+
+  #globe-stage {
+    height: clamp(230px, 66dvh, 320px);
+  }
 }
